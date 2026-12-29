@@ -1,0 +1,6 @@
+apiVersion: v2
+name: bolddocserver
+description: BoldDocServer Helm chart with Traefik or HAProxy ingress, external Redis and optional HPA.
+type: application
+version: "2.0.3"
+appVersion: "2.0.3"

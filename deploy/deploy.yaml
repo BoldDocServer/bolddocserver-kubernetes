@@ -1,0 +1,145 @@
+
+# ------------------------------------------------
+# Namespace
+# ------------------------------------------------
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bolddocserver
+---
+# ------------------------------------------------
+# BoldDocServer Deployment
+# TLS certificate and key are provided by the
+# bolddocserver-tls Secret created separately with kubectl.
+# The license key and Redis connection string come from the
+# bolddocserver-secrets Secret, also created separately.
+# ------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bolddocserver
+  namespace: bolddocserver
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bolddocserver
+  template:
+    metadata:
+      labels:
+        app: bolddocserver
+    spec:
+      containers:
+        - name: bolddocserver
+          image: syncfusion/bolddocserver:2.0.3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: https
+              containerPort: 443
+              protocol: TCP
+
+          # Resource requests and limits
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+
+          env:
+            - name: WOPI_HOST_URL
+              value: "https://bolddocserver.example.com"
+            - name: BOLDDOCSERVER_LICENSE
+              valueFrom:
+                secretKeyRef:
+                  name: bolddocserver-secrets
+                  key: BOLDDOCSERVER_LICENSE
+            - name: WOPI_DISCOVERY_ZONE
+              value: "external-https"
+            - name: ENABLE_COLLABORATIVE_EDITING
+              value: "false"
+            - name: REDIS_CACHE_CONNECTION_STRING
+              valueFrom:
+                secretKeyRef:
+                  name: bolddocserver-secrets
+                  key: REDIS_CACHE_CONNECTION_STRING
+            - name: REDIS_CACHE_SAVE_THRESHOLD
+              value: "100"
+            - name: VERSION_COMMIT_INTERVAL
+              value: "300000"
+            - name: AUTO_SAVE_INTERVAL
+              value: "10000"
+            - name: SPELLCHECK_DICTIONARY_PATH
+              value: "/app/data"
+            - name: SPELLCHECK_JSON_FILENAME
+              value: "spellcheck.json"
+            - name: SPELLCHECK_CACHE_COUNT
+              value: "2"
+            - name: SSL_CERT_PATH
+              value: "/https/certificate.crt"
+            - name: SSL_KEY_PATH
+              value: "/https/private-key.key"
+
+          volumeMounts:
+            - name: https-certificate
+              mountPath: /https
+              readOnly: true
+            - name: spellcheck-data
+              mountPath: /app/data
+
+      volumes:
+        # PVC is created separately: see bolddocserver-data-pvc.yaml
+        - name: spellcheck-data
+          persistentVolumeClaim:
+            claimName: bolddocserver-data
+        - name: https-certificate
+          secret:
+            secretName: bolddocserver-tls
+            items:
+              - key: tls.crt
+                path: certificate.crt
+              - key: tls.key
+                path: private-key.key
+---
+# ------------------------------------------------
+# Kubernetes HTTPS Service
+# ------------------------------------------------
+apiVersion: v1
+kind: Service
+metadata:
+  name: bolddocserver-service
+  namespace: bolddocserver
+spec:
+  type: ClusterIP
+  selector:
+    app: bolddocserver
+  ports:
+    - name: https
+      port: 443
+      targetPort: 443
+      protocol: TCP
+---
+# ------------------------------------------------
+# Horizontal Pod Autoscaler
+# Requires Metrics Server and valid CPU requests.
+# ------------------------------------------------
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: bolddocserver-hpa
+  namespace: bolddocserver
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: bolddocserver
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

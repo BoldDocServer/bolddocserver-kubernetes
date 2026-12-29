@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "bolddocserver.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bolddocserver.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: {{ include "bolddocserver.fullname" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "bolddocserver.fullname" . }}
+        {{- include "bolddocserver.labels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: bolddocserver
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: https
+              containerPort: 443
+              protocol: TCP
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          env:
+            - name: WOPI_HOST_URL
+              value: {{ .Values.WOPI_HOST_URL | quote }}
+            - name: BOLDDOCSERVER_LICENSE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: BOLDDOCSERVER_LICENSE
+            - name: WOPI_DISCOVERY_ZONE
+              value: {{ .Values.WOPI_DISCOVERY_ZONE | quote }}
+            - name: ENABLE_COLLABORATIVE_EDITING
+              value: {{ .Values.ENABLE_COLLABORATIVE_EDITING | quote }}
+            - name: VERSION_COMMIT_INTERVAL
+              value: {{ .Values.VERSION_COMMIT_INTERVAL | quote }}
+            - name: AUTO_SAVE_INTERVAL
+              value: {{ .Values.AUTO_SAVE_INTERVAL | quote }}
+            - name: SPELLCHECK_DICTIONARY_PATH
+              value: {{ .Values.SPELLCHECK_DICTIONARY_PATH | quote }}
+            - name: SPELLCHECK_JSON_FILENAME
+              value: {{ .Values.SPELLCHECK_JSON_FILENAME | quote }}
+            - name: SPELLCHECK_CACHE_COUNT
+              value: {{ .Values.SPELLCHECK_CACHE_COUNT | quote }}
+            {{- if .Values.ENABLE_COLLABORATIVE_EDITING }}
+            - name: REDIS_CACHE_CONNECTION_STRING
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: REDIS_CACHE_CONNECTION_STRING
+            - name: REDIS_CACHE_SAVE_THRESHOLD
+              value: {{ .Values.REDIS_CACHE_SAVE_THRESHOLD | quote }}
+            {{- end }}
+            - name: SSL_CERT_PATH
+              value: {{ .Values.SSL_CERT_PATH | quote }}
+            - name: SSL_KEY_PATH
+              value: {{ .Values.SSL_KEY_PATH | quote }}
+          volumeMounts:
+            - name: https-certificate
+              mountPath: {{ .Values.tls.certMountPath | quote }}
+              readOnly: true
+            {{- if .Values.persistence.enabled }}
+            - name: spellcheck-data
+              mountPath: {{ .Values.SPELLCHECK_DICTIONARY_PATH | quote }}
+            {{- end }}
+      volumes:
+        {{- if .Values.persistence.enabled }}
+        - name: spellcheck-data
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.claimName }}
+        {{- end }}
+        - name: https-certificate
+          secret:
+            secretName: {{ .Values.tls.secretName }}
+            items:
+              - key: {{ .Values.tls.certSecretKey }}
+                path: {{ .Values.tls.certFileName }}
+              - key: {{ .Values.tls.keySecretKey }}
+                path: {{ .Values.tls.keyFileName }}
