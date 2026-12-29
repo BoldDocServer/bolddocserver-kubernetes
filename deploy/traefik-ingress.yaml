@@ -1,0 +1,37 @@
+# ------------------------------------------------
+# Traefik Backend TLS Transport
+# Apply this file only when using Traefik.
+# ------------------------------------------------
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: bolddocserver-transport
+  namespace: bolddocserver
+spec:
+  serverName: bolddocserver.example.com # Provide the public domain here
+  forwardingTimeouts:
+    dialTimeout: "30s"
+    responseHeaderTimeout: "0s"
+    idleConnTimeout: "3600s"
+---
+# ------------------------------------------------
+# HTTPS IngressRoute
+# ------------------------------------------------
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: bolddocserver-route
+  namespace: bolddocserver
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`bolddocserver.example.com`) # Provide the public domain here
+      kind: Rule
+      services:
+        - name: bolddocserver-service
+          port: 443
+          scheme: https
+          serversTransport: bolddocserver-transport
+  tls:
+    secretName: bolddocserver-tls

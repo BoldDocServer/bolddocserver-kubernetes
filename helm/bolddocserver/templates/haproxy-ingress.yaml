@@ -1,0 +1,28 @@
+{{- if .Values.haproxy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "bolddocserver.fullname" . }}-haproxy
+  namespace: {{ .Release.Namespace }}
+  {{- with .Values.haproxy.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.haproxy.className }}
+  tls:
+    - hosts:
+        - {{ .Values.haproxy.host | quote }}
+      secretName: {{ .Values.tls.secretName }}
+  rules:
+    - host: {{ .Values.haproxy.host | quote }}
+      http:
+        paths:
+          - path: {{ .Values.haproxy.path | quote }}
+            pathType: {{ .Values.haproxy.pathType }}
+            backend:
+              service:
+                name: {{ .Values.service.name }}
+                port:
+                  number: {{ .Values.service.port }}
+{{- end }}

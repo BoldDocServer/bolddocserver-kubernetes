@@ -1,0 +1,119 @@
+# -------------------------------------------------------------------
+# BoldDocServer image and replicas
+# Use a fixed, tested image tag for production instead of latest.
+# When autoscaling.enabled=true, HPA controls the replica count.
+# -------------------------------------------------------------------
+image:
+  repository: syncfusion/bolddocserver
+  tag: 2.0.3
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+# -------------------------------------------------------------------
+# BoldDocServer environment variables
+# -------------------------------------------------------------------
+# Secret holding BOLDDOCSERVER_LICENSE and REDIS_CACHE_CONNECTION_STRING.
+# Create it before installing (see helm/README.md).
+existingSecret: bolddocserver-secrets
+WOPI_HOST_URL: "https://bolddocserver.example.com"  #Provide the public domain here
+WOPI_DISCOVERY_ZONE: "external-https"
+# Set to true only when Redis is configured and collaborative editing
+# is intended to be enabled.
+ENABLE_COLLABORATIVE_EDITING: false
+VERSION_COMMIT_INTERVAL: "300000"
+AUTO_SAVE_INTERVAL: "10000"
+SPELLCHECK_DICTIONARY_PATH: "/app/data"
+SPELLCHECK_JSON_FILENAME: "spellcheck.json"
+SPELLCHECK_CACHE_COUNT: "2"
+REDIS_CACHE_SAVE_THRESHOLD: 100
+SSL_CERT_PATH: "/https/certificate.crt"
+SSL_KEY_PATH: "/https/private-key.key"
+
+# -------------------------------------------------------------------
+# Spell-check data PVC. The chart does not create it: apply
+# helm/bolddocserver-data-pvc.yaml and load the files with
+# helm/bolddocserver-data-pod.yaml first (see helm/README.md).
+# The claim is mounted at SPELLCHECK_DICTIONARY_PATH.
+# -------------------------------------------------------------------
+persistence:
+  enabled: true
+  claimName: bolddocserver-data
+
+# -------------------------------------------------------------------
+# TLS Secret is created separately.
+# The same secret is used by Traefik for the client-facing TLS route
+# and mounted in BoldDocServer for HTTPS on the backend.
+# -------------------------------------------------------------------
+tls:
+  secretName: bolddocserver-tls
+  certMountPath: /https
+  certFileName: certificate.crt
+  keyFileName: private-key.key
+  certSecretKey: tls.crt
+  keySecretKey: tls.key
+
+# -------------------------------------------------------------------
+# Traefik is a separate Helm release. This chart only creates the
+# application IngressRoute and ServersTransport CRDs.
+# -------------------------------------------------------------------
+traefik:
+  enabled: true
+  entryPoint: websecure
+  host: bolddocserver.example.com # Provide the public domain here
+  serversTransport:
+    name: bolddocserver-transport
+    serverName: bolddocserver.example.com # Provide the public domain here
+    dialTimeout: "30s"
+    responseHeaderTimeout: "0s"
+    idleConnTimeout: "3600s"
+
+# -------------------------------------------------------------------
+# HAProxy Ingress Controller configuration.
+# Enable this instead of Traefik when using HAProxy for ingress.
+# The HAProxy Ingress Controller must be installed separately.
+# -------------------------------------------------------------------
+haproxy:
+  enabled: false
+  className: haproxy
+  host: bolddocserver.example.com  #Provide the public domain here
+  path: /
+  pathType: Prefix
+  annotations:
+    haproxy.org/timeout-tunnel: "3600s"
+    haproxy.org/backend-config-snippet: |
+      balance url_param WOPISrc check_post
+      hash-type consistent
+  serviceAnnotations:
+    haproxy.org/server-ssl: "true"
+
+service:
+  name: bolddocserver-service
+  type: ClusterIP
+  port: 443
+  targetPort: 443
+
+# -------------------------------------------------------------------
+# Resource settings: starter values only. Tune from measured load.
+# CPU requests are required for CPU-based HPA utilization.
+# -------------------------------------------------------------------
+resources:
+  requests:
+    cpu: 500m
+    memory: 1Gi
+  limits:
+    cpu: "2"
+    memory: 4Gi
+
+# -------------------------------------------------------------------
+# Horizontal Pod Autoscaler
+# Requires Metrics Server and valid CPU requests.
+# -------------------------------------------------------------------
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+  # Optional memory target. Leave null to scale on CPU only.
+  targetMemoryUtilizationPercentage: null
+

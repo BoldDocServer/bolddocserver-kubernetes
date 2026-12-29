@@ -1,0 +1,32 @@
+{{- if .Values.traefik.enabled }}
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: {{ .Values.traefik.serversTransport.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  serverName: {{ .Values.traefik.serversTransport.serverName | quote }}
+  forwardingTimeouts:
+    dialTimeout: {{ .Values.traefik.serversTransport.dialTimeout | quote }}
+    responseHeaderTimeout: {{ .Values.traefik.serversTransport.responseHeaderTimeout | quote }}
+    idleConnTimeout: {{ .Values.traefik.serversTransport.idleConnTimeout | quote }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "bolddocserver.fullname" . }}-route
+  namespace: {{ .Release.Namespace }}
+spec:
+  entryPoints:
+    - {{ .Values.traefik.entryPoint }}
+  routes:
+    - match: Host(`{{ .Values.traefik.host }}`)
+      kind: Rule
+      services:
+        - name: {{ .Values.service.name }}
+          port: {{ .Values.service.port }}
+          scheme: https
+          serversTransport: {{ .Values.traefik.serversTransport.name }}
+  tls:
+    secretName: {{ .Values.tls.secretName }}
+{{- end }}

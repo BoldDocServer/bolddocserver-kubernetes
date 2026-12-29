@@ -1,0 +1,31 @@
+# ------------------------------------------------
+# HTTPS Ingress for HAProxy Kubernetes Ingress Controller
+# Apply this file only when using HAProxy.
+# ------------------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bolddocserver-ingress
+  namespace: bolddocserver
+  annotations:
+    # Encrypt traffic from HAProxy to the BoldDocServer Service.
+    haproxy.org/server-ssl: "true"
+    # Keep long-lived collaborative editing connections open.
+    haproxy.org/timeout-tunnel: "3600s"
+spec:
+  ingressClassName: haproxy
+  tls:
+    - hosts:
+        - bolddocserver.example.com  # Provide the public domain here
+      secretName: bolddocserver-tls
+  rules:
+    - host: bolddocserver.example.com # Provide the public domain here
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: bolddocserver-service
+                port:
+                  number: 443

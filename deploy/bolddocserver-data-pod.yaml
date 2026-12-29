@@ -1,0 +1,26 @@
+# ------------------------------------------------
+# Temporary helper pod used only to copy the spell-check
+# files (dictionaries and spellcheck.json) into the PVC.
+# Delete it after the files are copied.
+# ------------------------------------------------
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bolddocserver-data
+  namespace: bolddocserver
+spec:
+  #imagePullSecrets:
+  #- name: mysecret
+  volumes:
+    - name: spellcheck-data
+      persistentVolumeClaim:
+        claimName: bolddocserver-data
+  containers:
+    - name: data-loader
+      image: busybox:1.36
+      command: ["/bin/sh", "-c", "tail -f /dev/null"]
+      #securityContext:
+      #  runAsUser: 0
+      volumeMounts:
+        - name: spellcheck-data
+          mountPath: /app/data

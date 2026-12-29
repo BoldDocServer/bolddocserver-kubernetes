@@ -1,0 +1,28 @@
+# ------------------------------------------------
+# Storage for the spell-check data folder (/app/data)
+# ReadWriteMany lets every replica share the same files.
+#
+# Set storageClassName to an existing ReadWriteMany
+# (RWX) compatible StorageClass based on your cluster:
+#
+# AKS:       azurefile-csi
+# EKS:       EFS CSI StorageClass
+# GKE:       Filestore CSI StorageClass
+# OpenShift: RWX-compatible StorageClass provided by
+#            your cluster administrator
+#
+# Run "kubectl get storageclass" to list available classes.
+# ------------------------------------------------
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bolddocserver-data
+  namespace: bolddocserver
+spec:
+  # storageClassName: <your-rwx-storage-class>
+  accessModes:
+    - ReadWriteMany
+  volumeMode: Filesystem
+  resources:
+    requests:
+      storage: 1Gi
