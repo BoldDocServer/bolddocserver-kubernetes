@@ -12,7 +12,7 @@ This repository provides resources for deploying BoldDocServer on a Kubernetes c
 - A storage class that supports `ReadWriteMany`
 - BoldDocServer license key and spell-check dictionary package
 - A public hostname with a trusted TLS certificate and private key
-- Redis (for collaborative editing, which is on by default in the kubectl method)
+- Redis connection string (only if you turn on collaborative editing)	
 
 ## Deployment
 
